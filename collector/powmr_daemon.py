@@ -45,7 +45,7 @@ MQTT_PASS = os.getenv("MQTT_PASS")
 BASE = os.getenv("BASE_TOPIC", "solar/inverter")
 DISC = os.getenv("DISCOVERY_PREFIX", "homeassistant")
 INTERVAL = int(os.getenv("POLL_INTERVAL", "10"))
-EXPIRE = INTERVAL * 3  # entity -> unavailable after this many seconds without a fresh state
+EXPIRE = INTERVAL * 9  # entity -> unavailable after this long without a fresh state; one failed poll (10 s timeout + 10 s sleep) must not trip it
 LOCK_PATH = os.getenv("LOCK_PATH", "/tmp/powmr_daemon.lock")
 # Touched after every successful publish; the container HEALTHCHECK reads its
 # mtime to tell "polling fine" from "stuck/dead".
