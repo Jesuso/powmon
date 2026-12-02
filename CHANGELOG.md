@@ -18,7 +18,8 @@ All notable changes to PowMon are documented here. Format follows
 - `collector/powmr_config_set.py`: changes a small whitelist of inverter
   setpoints, dry run by default. Checks range, step and threshold ordering,
   orders the writes so no intermediate state is invalid, reads everything back,
-  and asks the daemon for a fresh snapshot. Included in the collector image, so
+  and asks the daemon for a fresh snapshot. Covers the under-voltage alarm [14]
+  too. Included in the collector image, so
   it can be run with `docker compose exec collector`.
 - Optional **`SETTINGS_PASSWORD`** gate on settings writes. Unset → no gate
   (unchanged). When set, `PUT /api/settings` requires a session minted by
@@ -36,8 +37,8 @@ All notable changes to PowMon are documented here. Format follows
 - Setpoints panel no longer goes stale under Docker, where nothing ran
   `powmr_config_poll.py --save` and the collector could not reach the
   dashboard's database.
-- The setpoint change log only records real changes: a first sighting no longer
-  adds a `— → value` row.
+- The setpoint change log gets a row only when a value changes or is first seen;
+  a refresh of unchanged values adds nothing.
 - Collector logs are no longer invisible: `PYTHONUNBUFFERED=1` makes `print()`
   flush immediately, so `docker compose logs collector` shows samples live
   instead of looking dead while the daemon polls fine.

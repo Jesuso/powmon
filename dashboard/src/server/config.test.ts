@@ -9,12 +9,14 @@ const snap = (ts: number, value: number, reason = "scheduled"): ConfigSnapshot =
   ts, reason, setpoints: [sp("battery_to_mains_v", value), sp("float_v", 52.4)],
 });
 
-test("first snapshot stores the setpoints without logging changes", () => {
+test("first snapshot logs each setpoint once, with no previous value", () => {
   const store = new Store(":memory:");
-  assert.equal(store.saveConfig(snap(1000, 48)), 0);
+  assert.equal(store.saveConfig(snap(1000, 48)), 2);
   const { setpoints, history } = store.config();
   assert.equal(setpoints.length, 2);
-  assert.equal(history.length, 0);
+  assert.deepEqual(history.map((h) => [h.key, h.old, h.new]).sort(), [
+    ["battery_to_mains_v", null, 48], ["float_v", null, 52.4],
+  ]);
 });
 
 test("an unchanged snapshot only moves the timestamp", () => {
@@ -23,7 +25,7 @@ test("an unchanged snapshot only moves the timestamp", () => {
   assert.equal(store.saveConfig(snap(2000, 48)), 0);
   const { setpoints, history } = store.config();
   assert.deepEqual(setpoints.map((s) => s.ts), [2000, 2000]);
-  assert.equal(history.length, 0);
+  assert.equal(history.length, 2); // only the two first sightings
 });
 
 test("a changed value is logged once, with old, new and the reason", () => {
@@ -33,7 +35,8 @@ test("a changed value is logged once, with old, new and the reason", () => {
   assert.equal(store.saveConfig(snap(2000, 50, "write")), 0); // replayed retained message
   const { setpoints, history } = store.config();
   assert.equal(setpoints.find((s) => s.key === "battery_to_mains_v")?.value, 50);
-  assert.deepEqual(history, [{ ts: 2000, key: "battery_to_mains_v", old: 48, new: 50, source: "write" }]);
+  assert.deepEqual(history.filter((h) => h.old !== null),
+    [{ ts: 2000, key: "battery_to_mains_v", old: 48, new: 50, source: "write" }]);
 });
 
 test("a snapshot older than the stored one is ignored", () => {
@@ -42,7 +45,7 @@ test("a snapshot older than the stored one is ignored", () => {
   assert.equal(store.saveConfig(snap(1000, 48)), 0);
   const { setpoints, history } = store.config();
   assert.equal(setpoints.find((s) => s.key === "battery_to_mains_v")?.value, 50);
-  assert.equal(history.length, 0);
+  assert.equal(history.length, 2); // the first sightings; the stale snapshot added none
 });
 
 const T = Date.UTC(2026, 0, 1);
