@@ -112,9 +112,10 @@ export class Store {
 
   // Store one collector snapshot. Every setpoint row is upserted (so its ts says
   // when the value was last CONFIRMED), but the change log only gets a row when a
-  // value differs from the one already stored — a daily refresh of unchanged
-  // values, a replayed retained message or a first sighting add nothing to it.
-  // Returns the number of changes logged.
+  // value differs from the one already stored, or is seen for the first time
+  // (old = NULL: the only record of when a setpoint started being tracked). A
+  // daily refresh of unchanged values or a replayed retained message adds nothing.
+  // Returns the number of rows logged.
   saveConfig(snap: ConfigSnapshot): number {
     const prev = this.db.prepare("SELECT value, ts FROM config WHERE key = ?");
     const upsert = this.db.prepare(`
@@ -130,8 +131,8 @@ export class Store {
       for (const s of snap.setpoints) {
         const old = prev.get(s.key) as { value: number; ts: number } | undefined;
         if (old && old.ts > snap.ts) continue; // older than what we hold: ignore
-        if (old && old.value !== s.value) {
-          changes += log.run(snap.ts, s.key, old.value, s.value, snap.reason).changes;
+        if (!old || old.value !== s.value) {
+          changes += log.run(snap.ts, s.key, old ? old.value : null, s.value, snap.reason).changes;
         }
         upsert.run({ ...s, ts: snap.ts });
       }

@@ -355,7 +355,7 @@ def snapshot(ip, db_path):
         for key, param, reg, name, raw, value, unit in rows:
             prev = con.execute("SELECT value FROM config WHERE key=?", (key,)).fetchone()
             old = prev[0] if prev else None
-            if old is not None and old != value:
+            if old is None or old != value:  # first sighting is logged once (old = NULL)
                 con.execute(
                     "INSERT OR IGNORE INTO config_history(ts, key, old, new, source) "
                     "VALUES (?,?,?,?, 'snapshot')",

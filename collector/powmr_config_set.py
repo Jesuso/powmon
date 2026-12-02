@@ -45,6 +45,7 @@ WRITABLE = {
     "battery_to_mains_v": (4, 0xE01B, 0.4, "V", 40.0, 52.0, 0.4, "Battery -> Mains (bypass)"),
     "mains_to_battery_v": (5, 0xE022, 0.4, "V", 48.0, 60.0, 0.4, "Mains -> Battery (release)"),
     "over_discharge_v":   (12, 0xE00D, 0.4, "V", 40.0, 52.0, 0.4, "Over-discharge (output off after [13] delay)"),
+    "undervolt_alarm_v":  (14, 0xE00C, 0.4, "V", 40.0, 52.0, 0.4, "Under-voltage alarm (warning only)"),
     "discharge_limit_v":  (15, 0xE00E, 0.4, "V", 40.0, 52.0, 0.4, "Discharge limit (immediate shutdown)"),
     "equalize_enable":    (16, 0xE206, 1.0, "", 0, 1, 1, "Equalization (0=DIS, 1=ENA)"),
     "equalize_time_min":  (18, 0xE011, 1.0, "min", 0, 600, 5, "Equalize duration"),
@@ -86,6 +87,8 @@ def cross_error(state):
         return "need discharge_limit_v < over_discharge_v < battery_to_mains_v < mains_to_battery_v"
     if not s["over_discharge_v"] < s["under_v_recovery_v"]:
         return "under_v_recovery_v must stay above over_discharge_v (output could never come back)"
+    if not s["over_discharge_v"] < s["undervolt_alarm_v"]:
+        return "undervolt_alarm_v must stay above over_discharge_v (the alarm should warn before the cut-off)"
     if s["charge_priority"] == 3 and s["max_pv_charge_a"] <= 0:
         return "max_pv_charge_a=0 with charge_priority=3 (only PV) would stop all charging"
     return None

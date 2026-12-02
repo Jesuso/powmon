@@ -222,6 +222,6 @@ Setpoints rarely change. The daemon snapshots them at start, every
 `CONFIG_INTERVAL` (default 24 h) and on any message to
 `<BASE_TOPIC>/config/refresh` (the dashboard's Refresh button, or a setpoint
 write), publishing retained JSON on `<BASE_TOPIC>/config`. The dashboard upserts
-it into the `config` table; `config_history` only gets a row when a value
-actually changed. `--save` remains as a manual path that needs direct access to
+it into the `config` table; `config_history` gets a row when a value
+changed or is seen for the first time. `--save` remains as a manual path that needs direct access to
 the database file.
