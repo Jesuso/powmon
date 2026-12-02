@@ -6,7 +6,10 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY powmr_poll.py powmr_daemon.py powmr_config_poll.py ./
+# powmr_config_set.py is not run by the container; it ships so a setpoint can be
+# changed in place with `docker compose exec collector python powmr_config_set.py ...`,
+# where its refresh request reaches this stack's broker.
+COPY powmr_poll.py powmr_daemon.py powmr_config_poll.py powmr_config_set.py ./
 # Liveness = a fresh poll. The daemon touches a heartbeat file after each
 # successful publish; mark unhealthy if it's older than 3 poll intervals.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
