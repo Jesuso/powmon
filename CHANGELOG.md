@@ -18,7 +18,8 @@ All notable changes to PowMon are documented here. Format follows
 - `collector/powmr_config_set.py`: changes a small whitelist of inverter
   setpoints, dry run by default. Checks range, step and threshold ordering,
   orders the writes so no intermediate state is invalid, reads everything back,
-  and asks the daemon for a fresh snapshot.
+  and asks the daemon for a fresh snapshot. Included in the collector image, so
+  it can be run with `docker compose exec collector`.
 - Optional **`SETTINGS_PASSWORD`** gate on settings writes. Unset → no gate
   (unchanged). When set, `PUT /api/settings` requires a session minted by
   `POST /api/auth` (constant-time password check, httpOnly signed cookie). For

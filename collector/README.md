@@ -14,7 +14,7 @@ Read-only: it never writes to the inverter.
 | `powmr_daemon.py` | The long-running daemon. Polls every `POLL_INTERVAL` and publishes state + HA discovery. This is what the systemd unit / container runs. |
 | `powmr_poll.py` | One-shot read of the live telemetry registers. Handy for testing connectivity and seeing decoded values. |
 | `powmr_config_poll.py` | Reads the inverter's **config** registers (setpoints, battery presets). See [`../docs/srne_config_registers.md`](../docs/srne_config_registers.md). |
-| `powmr_config_set.py` | Changes a small whitelist of setpoints (Modbus fn 0x06). Dry run by default, `--apply` to write; range, step and ordering checks, read-back after every write. Not part of the container image: run it by hand from a checkout. |
+| `powmr_config_set.py` | Changes a small whitelist of setpoints (Modbus fn 0x06). Dry run by default, `--apply` to write; range, step and ordering checks, read-back after every write. Ships in the container image: `docker compose exec collector python powmr_config_set.py key=value --apply` writes and then refreshes the dashboard's snapshot. Run from a checkout, it notifies the broker in that checkout's `powmr.env`. |
 
 ## Run standalone
 
