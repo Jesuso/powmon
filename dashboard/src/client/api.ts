@@ -29,6 +29,15 @@ export async function getConfig(): Promise<ConfigResponse> {
   return r.json();
 }
 
+// Asks the collector to re-read the inverter setpoints and resolves with the fresh
+// snapshot. Throws with the HTTP status in `message` when it could not (429 =
+// refreshed moments ago, 504 = collector did not answer).
+export async function refreshConfig(): Promise<ConfigResponse> {
+  const r = await fetch("/api/config/refresh", { method: "POST" });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
 export async function getDaily(days = 31): Promise<DailyResponse> {
   const r = await fetch(`/api/daily?days=${days}`);
   return r.json();

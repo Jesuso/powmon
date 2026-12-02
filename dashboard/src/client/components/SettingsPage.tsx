@@ -11,6 +11,7 @@ import {
 interface Props {
   config: ConfigResponse | null;
   configLoading: boolean;
+  configError: "failed" | "recent" | null;
   onRefreshConfig: () => void;
   onSaved: (s: SettingsResponse) => void;
 }
@@ -31,7 +32,7 @@ function SaveRow({ note, status, valid, onSave, t }: {
   );
 }
 
-export function SettingsPage({ config, configLoading, onRefreshConfig, onSaved }: Props) {
+export function SettingsPage({ config, configLoading, configError, onRefreshConfig, onSaved }: Props) {
   const { t } = useTranslation();
   const locale = dateLocale();
   // Inputs held as strings so partial edits ("4.", "") don't fight the user.
@@ -257,7 +258,7 @@ export function SettingsPage({ config, configLoading, onRefreshConfig, onSaved }
         {locationStatus === "error" && <div className="settings-error">{t("settings.error")}</div>}
       </div>
 
-      <ConfigPanel data={config} loading={configLoading} onRefresh={onRefreshConfig} />
+      <ConfigPanel data={config} loading={configLoading} error={configError} onRefresh={onRefreshConfig} />
     </div>
   );
 }

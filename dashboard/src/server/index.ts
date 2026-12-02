@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
 import { createHmac, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { Store } from "./db.ts";
+import { parseConfigSnapshot } from "./config.ts";
 import { AuthRateLimiter, isSecureRequest, resolveSecure, sessionCookie } from "./auth.ts";
 import { NUMERIC_KEYS, DEFAULT_TARIFF, DEFAULT_BILLING, type InverterState, type HistoryResponse, type LatestResponse, type StatesResponse, type ConfigResponse, type SettingsResponse, type TariffSettings, type BillingSettings, type LocationSettings, type DailyResponse } from "../shared/types.ts";
 
@@ -127,11 +128,34 @@ function broadcast(event: string, data: unknown) {
 // ---- MQTT ----
 const client = mqtt.connect(`mqtt://${MQTT_HOST}:${MQTT_PORT}`, { reconnectPeriod: 3000 });
 client.on("connect", () => {
-  client.subscribe([`${BASE}/state`, `${BASE}/status`]);
-  console.log(`[mqtt] connected ${MQTT_HOST}:${MQTT_PORT}, sub ${BASE}/state|status`);
+  client.subscribe([`${BASE}/state`, `${BASE}/status`, `${BASE}/config`]);
+  console.log(`[mqtt] connected ${MQTT_HOST}:${MQTT_PORT}, sub ${BASE}/state|status|config`);
 });
 client.on("error", (e) => console.error("[mqtt] error", e.message));
-client.on("message", (topic, payload) => {
+// ---- inverter setpoint snapshots ----
+// The collector publishes them (retained) once a day, after a setpoint write and
+// whenever something publishes to <BASE>/config/refresh. Requests waiting on a
+// fresh one (POST /api/config/refresh) park a resolver here.
+const configWaiters = new Set<(fresh: boolean) => void>();
+const CONFIG_REFRESH_TIMEOUT_MS = 30_000;
+// A refresh makes the collector read ~20 registers off the inverter. The route is
+// open (it changes nothing a user can set), so cap how often it can be triggered.
+const CONFIG_REFRESH_COOLDOWN_MS = 30_000;
+let lastConfigRefresh = 0;
+
+client.on("message", (topic, payload, packet) => {
+  if (topic === `${BASE}/config`) {
+    const snap = parseConfigSnapshot(payload.toString());
+    if (!snap) { console.warn("[config] ignored malformed snapshot"); return; }
+    const changes = store.saveConfig(snap);
+    console.log(`[config] snapshot (${snap.reason}): ${snap.setpoints.length} setpoints, ${changes} changed`);
+    // The retained copy replayed on (re)subscribe is not an answer to a request.
+    if (!packet.retain) {
+      for (const done of configWaiters) done(true);
+      configWaiters.clear();
+    }
+    return;
+  }
   if (topic === `${BASE}/status`) {
     online = payload.toString() === "online";
     broadcast("status", { online });
@@ -193,6 +217,30 @@ app.get("/api/states", async (req): Promise<StatesResponse> => {
 });
 
 app.get("/api/config", async (): Promise<ConfigResponse> => store.config());
+
+// Ask the collector for a fresh snapshot and wait for it. 200 with the new data,
+// 429 inside the cooldown, 504 when the collector does not answer in time.
+app.post("/api/config/refresh", async (_req, reply): Promise<ConfigResponse | { error: string }> => {
+  const now = Date.now();
+  const wait = lastConfigRefresh + CONFIG_REFRESH_COOLDOWN_MS - now;
+  if (wait > 0 && configWaiters.size === 0) {
+    reply.header("Retry-After", String(Math.ceil(wait / 1000)));
+    return reply.code(429).send({ error: "refreshed moments ago" });
+  }
+  if (!client.connected) return reply.code(503).send({ error: "broker offline" });
+  const fresh = await new Promise<boolean>((resolve) => {
+    const done = (ok: boolean) => { clearTimeout(timer); configWaiters.delete(done); resolve(ok); };
+    const timer = setTimeout(() => done(false), CONFIG_REFRESH_TIMEOUT_MS);
+    // Requests arriving while one is in flight share its snapshot.
+    if (configWaiters.size === 0) {
+      lastConfigRefresh = now;
+      client.publish(`${BASE}/config/refresh`, "manual");
+    }
+    configWaiters.add(done);
+  });
+  if (!fresh) return reply.code(504).send({ error: "collector did not answer" });
+  return store.config();
+});
 
 app.get("/api/daily", async (req): Promise<DailyResponse> => {
   const q = req.query as Record<string, string | undefined>;

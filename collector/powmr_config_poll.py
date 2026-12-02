@@ -269,14 +269,15 @@ CREATE TABLE IF NOT EXISTS config_history (
 """
 
 
-def snapshot(ip, db_path):
-    """Read the curated confirmed setpoints from the inverter (fn 0x03, read-only)
-    and upsert them into the app DB. The ONLY writes here are to our own SQLite —
-    nothing is written back to the inverter."""
-    m = connect(ip)
+def read_snapshot(ip, tries=8):
+    """Read the curated confirmed setpoints (fn 0x03, read-only).
+
+    Returns a list of dicts (key, param, reg, name, raw, value, unit), or None when
+    no session could be opened. Registers that fail to read are skipped, so a
+    contended link yields a partial (possibly empty) list rather than bad values."""
+    m = connect(ip, tries=tries)
     if not m:
-        print("Could not open a session (stick busy or offline). Try again.", file=sys.stderr)
-        sys.exit(1)
+        return None
     rows = []
     try:
         for key, param, name, unit, scale, reg in SNAPSHOT_REGS:
@@ -284,12 +285,27 @@ def snapshot(ip, db_path):
             if st != "ok":
                 print(f"  skip {key} (0x{reg:04X}): {st}", file=sys.stderr)
                 continue
-            rows.append((key, param, reg, name, raw, round(raw * scale, 1), unit))
+            rows.append({"key": key, "param": param, "reg": reg, "name": name,
+                         "raw": raw, "value": round(raw * scale, 1), "unit": unit})
     finally:
         try:
             m.disconnect()
         except Exception:
             pass
+    return rows
+
+
+def snapshot(ip, db_path):
+    """Read the setpoints and upsert them into the app DB. The ONLY writes here
+    are to our own SQLite — nothing is written back to the inverter.
+
+    Manual/offline path. The running stack does not need it: the daemon publishes
+    the same snapshot over MQTT (daily, and on request) and the dashboard stores it."""
+    read = read_snapshot(ip)
+    if read is None:
+        print("Could not open a session (stick busy or offline). Try again.", file=sys.stderr)
+        sys.exit(1)
+    rows = [(r["key"], r["param"], r["reg"], r["name"], r["raw"], r["value"], r["unit"]) for r in read]
 
     if not rows:
         print("No setpoints read (stick contended?). Nothing written.", file=sys.stderr)
@@ -304,7 +320,7 @@ def snapshot(ip, db_path):
         for key, param, reg, name, raw, value, unit in rows:
             prev = con.execute("SELECT value FROM config WHERE key=?", (key,)).fetchone()
             old = prev[0] if prev else None
-            if old is None or old != value:
+            if old is not None and old != value:
                 con.execute(
                     "INSERT OR IGNORE INTO config_history(ts, key, old, new, source) "
                     "VALUES (?,?,?,?, 'snapshot')",

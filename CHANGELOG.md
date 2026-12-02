@@ -8,6 +8,12 @@ All notable changes to PowMon are documented here. Format follows
 
 ### Added
 
+- **Inverter setpoints refresh themselves.** The collector reads the config
+  registers at start, every `CONFIG_INTERVAL` (default 24 h) and whenever
+  something publishes to `<BASE_TOPIC>/config/refresh`, and publishes the
+  snapshot on `<BASE_TOPIC>/config`; the dashboard stores it. The Refresh
+  button now asks for a real read (`POST /api/config/refresh`, 30 s cooldown)
+  instead of re-reading the stored snapshot.
 - Optional **`SETTINGS_PASSWORD`** gate on settings writes. Unset → no gate
   (unchanged). When set, `PUT /api/settings` requires a session minted by
   `POST /api/auth` (constant-time password check, httpOnly signed cookie). For
@@ -19,6 +25,11 @@ All notable changes to PowMon are documented here. Format follows
 
 ### Fixed
 
+- Setpoints panel no longer goes stale under Docker, where nothing ran
+  `powmr_config_poll.py --save` and the collector could not reach the
+  dashboard's database.
+- The setpoint change log only records real changes: a first sighting no longer
+  adds a `— → value` row.
 - Collector logs are no longer invisible: `PYTHONUNBUFFERED=1` makes `print()`
   flush immediately, so `docker compose logs collector` shows samples live
   instead of looking dead while the daemon polls fine.

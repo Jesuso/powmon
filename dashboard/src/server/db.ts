@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { NUMERIC_KEYS, type HistoryPoint, type ConfigSetpoint, type ConfigChange } from "../shared/types.ts";
+import { NUMERIC_KEYS, type HistoryPoint, type ConfigSetpoint, type ConfigChange, type ConfigSnapshot } from "../shared/types.ts";
 
 const KEYSET = new Set(NUMERIC_KEYS);
 
@@ -15,8 +15,8 @@ export class Store {
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS samples (ts INTEGER PRIMARY KEY, data TEXT NOT NULL);`
     );
-    // Config tables are written by powmr_config_poll.py --save; create defensively
-    // so a fresh DB (no snapshot yet) doesn't 500 on /api/config.
+    // Config tables are filled by saveConfig() from the collector's snapshots (and
+    // by powmr_config_poll.py --save); created here so a fresh DB doesn't 500.
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, param INTEGER, reg INTEGER, name TEXT, raw INTEGER, value REAL, unit TEXT, ts INTEGER);
       CREATE TABLE IF NOT EXISTS config_history (ts INTEGER, key TEXT, old REAL, new REAL, source TEXT, PRIMARY KEY (ts, key));
@@ -108,6 +108,35 @@ export class Store {
       if (m !== pm || c !== pc) { out.push({ t: r.t, machine: m, charge: c }); pm = m; pc = c; }
     }
     return out;
+  }
+
+  // Store one collector snapshot. Every setpoint row is upserted (so its ts says
+  // when the value was last CONFIRMED), but the change log only gets a row when a
+  // value differs from the one already stored — a daily refresh of unchanged
+  // values, a replayed retained message or a first sighting add nothing to it.
+  // Returns the number of changes logged.
+  saveConfig(snap: ConfigSnapshot): number {
+    const prev = this.db.prepare("SELECT value, ts FROM config WHERE key = ?");
+    const upsert = this.db.prepare(`
+      INSERT INTO config (key, param, reg, name, raw, value, unit, ts)
+      VALUES (@key, @param, @reg, @name, @raw, @value, @unit, @ts)
+      ON CONFLICT(key) DO UPDATE SET
+        param = excluded.param, reg = excluded.reg, name = excluded.name,
+        raw = excluded.raw, value = excluded.value, unit = excluded.unit, ts = excluded.ts`);
+    const log = this.db.prepare(
+      "INSERT OR IGNORE INTO config_history (ts, key, old, new, source) VALUES (?, ?, ?, ?, ?)");
+    let changes = 0;
+    this.db.transaction(() => {
+      for (const s of snap.setpoints) {
+        const old = prev.get(s.key) as { value: number; ts: number } | undefined;
+        if (old && old.ts > snap.ts) continue; // older than what we hold: ignore
+        if (old && old.value !== s.value) {
+          changes += log.run(snap.ts, s.key, old.value, s.value, snap.reason).changes;
+        }
+        upsert.run({ ...s, ts: snap.ts });
+      }
+    })();
+    return changes;
   }
 
   // Read-only config snapshot + recent change log.

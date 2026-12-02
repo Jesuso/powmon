@@ -157,7 +157,8 @@ export interface SettingsResponse {
   location: LocationSettings | null;
 }
 
-// Inverter config setpoints (read-only snapshot from powmr_config_poll.py --save).
+// Inverter config setpoints: a read-only snapshot the collector publishes on
+// <BASE>/config (daily, after a write, or on request) and the server stores.
 export interface ConfigSetpoint {
   key: string; param: number; reg: number; name: string;
   raw: number; value: number; unit: string; ts: number;
@@ -168,4 +169,10 @@ export interface ConfigChange {
 export interface ConfigResponse {
   setpoints: ConfigSetpoint[];
   history: ConfigChange[];
+}
+// One snapshot as published by the collector.
+export interface ConfigSnapshot {
+  ts: number;
+  reason: string;
+  setpoints: Omit<ConfigSetpoint, "ts">[];
 }
