@@ -46,6 +46,7 @@ services:
       LOGGER_SERIAL: ${LOGGER_SERIAL:?set LOGGER_SERIAL in .env (copy .env.example)}
       INVERTER_PORT: ${INVERTER_PORT:-8899}
       POLL_INTERVAL: ${POLL_INTERVAL:-10}
+      CONFIG_INTERVAL: ${CONFIG_INTERVAL:-86400} # seconds between setpoint snapshots (0 = only on request)
       BASE_TOPIC: ${BASE_TOPIC:-solar/inverter}
       DISCOVERY_PREFIX: ${DISCOVERY_PREFIX:-homeassistant}
       MQTT_USER: ${MQTT_USER:-}

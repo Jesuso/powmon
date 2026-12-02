@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import SunCalc from "suncalc";
 import { dateLocale } from "./i18n/index.ts";
-import { getHistory, getLatest, getStates, getConfig, getSettings, getDaily, openStream } from "./api.ts";
+import { getHistory, getLatest, getStates, getConfig, refreshConfig, getSettings, getDaily, openStream } from "./api.ts";
 import { StatTiles } from "./components/StatTiles.tsx";
 import { TimeSeriesChart, type Gap, type RefLine } from "./components/TimeSeriesChart.tsx";
 import { StateTimeline } from "./components/StateTimeline.tsx";
@@ -128,6 +128,7 @@ export function App() {
   const [transitions, setTransitions] = useState<StateTransition[]>([]);
   const [config, setConfig] = useState<ConfigResponse | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
+  const [configError, setConfigError] = useState<"failed" | "recent" | null>(null);
   const [route, setRoute] = useState(() => window.location.hash);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(() => {
@@ -238,10 +239,23 @@ export function App() {
     setTransitions(st.transitions);
   }, []);
 
-  // config is static between snapshots — fetch once (+ manual refresh button).
+  // config is static between snapshots — fetch the stored one on load.
   const loadConfig = useCallback(async () => {
     setConfigLoading(true);
     try { setConfig(await getConfig()); }
+    finally { setConfigLoading(false); }
+  }, []);
+
+  // Refresh button: have the collector re-read the inverter (takes a few seconds).
+  // If it can't, say so and keep showing the stored snapshot.
+  const refreshConfigNow = useCallback(async () => {
+    setConfigLoading(true);
+    setConfigError(null);
+    try { setConfig(await refreshConfig()); }
+    catch (e) {
+      setConfigError((e as Error).message === "429" ? "recent" : "failed");
+      try { setConfig(await getConfig()); } catch { /* keep what we have */ }
+    }
     finally { setConfigLoading(false); }
   }, []);
 
@@ -443,7 +457,7 @@ export function App() {
       </header>
 
       {onSettings ? (
-        <SettingsPage config={config} configLoading={configLoading} onRefreshConfig={loadConfig}
+        <SettingsPage config={config} configLoading={configLoading} configError={configError} onRefreshConfig={refreshConfigNow}
           onSaved={(s) => { setTariff(s.tariff); setBilling(s.billing); setLocation(s.location); }} />
       ) : (
         <div className="layout">

@@ -55,7 +55,9 @@
   "config": {
     "updated": "updated {{rel}} ago",
     "refresh": "Refresh",
-    "empty": "no snapshot yet — run powmr_config_poll.py --save",
+    "empty": "no snapshot yet — press Refresh",
+    "refreshFailed": "could not reach the inverter",
+    "refreshRecent": "just refreshed",
     "changelog": "Change log ({{n}})",
     "mains_to_battery_v": "Mains → Battery (release)",
     "boost_v": "Boost Voltage",

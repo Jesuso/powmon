@@ -6,6 +6,7 @@ import type { ConfigResponse } from "../../shared/types.ts";
 interface Props {
   data: ConfigResponse | null;
   loading: boolean;
+  error: "failed" | "recent" | null;
   onRefresh: () => void;
 }
 
@@ -20,13 +21,14 @@ function relAge(ms: number): string {
   return `${Math.round(h / 24)}d`;
 }
 
-export function ConfigPanel({ data, loading, onRefresh }: Props) {
+export function ConfigPanel({ data, loading, error, onRefresh }: Props) {
   const { t } = useTranslation();
   const locale = dateLocale();
   const [showLog, setShowLog] = useState(false);
   const setpoints = data?.setpoints ?? [];
   const history = data?.history ?? [];
-  const updatedTs = setpoints.length ? Math.max(...setpoints.map((s) => s.ts)) : null;
+  // Oldest confirmation: a partial snapshot must not make stale values look fresh.
+  const updatedTs = setpoints.length ? Math.min(...setpoints.map((s) => s.ts)) : null;
 
   return (
     <div className="card config-card">
@@ -36,6 +38,11 @@ export function ConfigPanel({ data, loading, onRefresh }: Props) {
           {updatedTs != null && (
             <span className="card-unit" title={new Date(updatedTs).toLocaleString(locale)}>
               {t("config.updated", { rel: relAge(updatedTs) })}
+            </span>
+          )}
+          {error && (
+            <span className={`config-note${error === "failed" ? " config-note-error" : ""}`} role="status">
+              {t(error === "failed" ? "config.refreshFailed" : "config.refreshRecent")}
             </span>
           )}
           <button className="config-refresh" onClick={onRefresh} disabled={loading}>

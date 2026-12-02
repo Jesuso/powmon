@@ -43,9 +43,10 @@ in front of the whole hostname.
 |---|---|---|---|
 | `/api/latest`, `/api/history`, `/api/states`, `/api/daily` | GET | Live + historical energy telemetry | **No** — open to any reader |
 | `/api/stream` | GET (SSE) | Same telemetry, live push | **No** |
-| `/api/config`, `/api/health` | GET | Tariff/currency config, row count, online flag | **No** |
+| `/api/config`, `/api/health` | GET | Inverter setpoints + their change log, row count, online flag | **No** |
 | `/api/settings` | GET | Tariff, billing period, location | Coords **coarsened** for unauthenticated reads |
 | `/api/settings` | PUT | Changes tariff, billing, location | Yes — gated by `SETTINGS_PASSWORD`, or blocked entirely by `PUBLIC_READONLY` |
+| `/api/config/refresh` | POST | Asks the collector to re-read the inverter setpoints (read-only sweep) and stores the snapshot | **No** — open by design, also under `PUBLIC_READONLY`; at most one read per 30 s |
 | `/api/auth` | GET/POST | Whether a gate is on / password check | n/a |
 
 The telemetry GETs have **no built-in read gate** — there is no read-only
@@ -107,6 +108,10 @@ PUBLIC_READONLY=1
   this instance can be changed over the network. The Settings page still renders
   the current values but its save controls are disabled, with a note explaining
   why.
+- One route is outside this switch: `POST /api/config/refresh`. It changes no
+  setting; it asks the collector for a read-only sweep of the inverter's
+  setpoint registers and stores the result. It is rate-limited to one read per
+  30 s for all callers together. To close it too, block the path at your proxy.
 
 This is the cleanest story for a public share: the audit answer to "can anyone
 change anything here?" is a flat no. It composes with `SETTINGS_PASSWORD` (which

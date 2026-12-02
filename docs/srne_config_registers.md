@@ -218,5 +218,10 @@ Register order does **not** follow menu order.
 ./powmr_config_poll.py --save   # snapshot 21 confirmed setpoints -> dashboard/data.db (config table)
 ```
 
-Setpoints rarely change → poll the block occasionally into the append-on-change
-`config` table; `config_history` records diffs for dashboard event markers.
+Setpoints rarely change. The daemon snapshots them at start, every
+`CONFIG_INTERVAL` (default 24 h) and on any message to
+`<BASE_TOPIC>/config/refresh` (the dashboard's Refresh button, or a setpoint
+write), publishing retained JSON on `<BASE_TOPIC>/config`. The dashboard upserts
+it into the `config` table; `config_history` only gets a row when a value
+actually changed. `--save` remains as a manual path that needs direct access to
+the database file.

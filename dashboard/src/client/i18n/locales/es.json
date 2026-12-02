@@ -94,7 +94,9 @@
   "config": {
     "updated": "actualizado hace {{rel}}",
     "refresh": "Actualizar",
-    "empty": "sin snapshot aún — ejecuta powmr_config_poll.py --save",
+    "empty": "sin snapshot aún — presiona Actualizar",
+    "refreshFailed": "no se pudo leer el inversor",
+    "refreshRecent": "recién actualizado",
     "changelog": "Historial de cambios ({{n}})",
     "mains_to_battery_v": "Red → Batería (liberación)",
     "boost_v": "Voltaje Boost",
