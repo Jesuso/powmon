@@ -13,7 +13,12 @@ All notable changes to PowMon are documented here. Format follows
   something publishes to `<BASE_TOPIC>/config/refresh`, and publishes the
   snapshot on `<BASE_TOPIC>/config`; the dashboard stores it. The Refresh
   button now asks for a real read (`POST /api/config/refresh`, 30 s cooldown)
-  instead of re-reading the stored snapshot.
+  instead of re-reading the stored snapshot. The panel's "updated" age is that
+  of the oldest setpoint, so a partial read cannot make stale values look fresh.
+- `collector/powmr_config_set.py`: changes a small whitelist of inverter
+  setpoints, dry run by default. Checks range, step and threshold ordering,
+  orders the writes so no intermediate state is invalid, reads everything back,
+  and asks the daemon for a fresh snapshot.
 - Optional **`SETTINGS_PASSWORD`** gate on settings writes. Unset → no gate
   (unchanged). When set, `PUT /api/settings` requires a session minted by
   `POST /api/auth` (constant-time password check, httpOnly signed cookie). For

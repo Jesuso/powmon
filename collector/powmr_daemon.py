@@ -43,7 +43,7 @@ if (os.path.exists(_VENV_PY)
 
 import paho.mqtt.client as mqtt
 from powmr_poll import read_all, CHARGE_STATE, MACHINE_STATE, SERIAL, IP
-from powmr_config_poll import read_snapshot
+from powmr_config_poll import read_snapshot, SNAPSHOT_REGS
 
 MQTT_HOST = os.getenv("MQTT_HOST", "127.0.0.1")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
@@ -210,7 +210,9 @@ def config_payload(rows, reason, ts_ms=None):
             "reason": reason, "setpoints": rows}
 
 def publish_config(client, reason, dry_run=False):
-    """Read the setpoints and publish them. Returns True when a snapshot went out."""
+    """Read the setpoints and publish them. Returns True only when a COMPLETE
+    snapshot reached the broker; a partial one is still published (the dashboard
+    keeps per-setpoint timestamps) but reported as a failure so it is retried."""
     try:
         rows = read_snapshot(IP, tries=3)
     except Exception as e:
@@ -221,9 +223,14 @@ def publish_config(client, reason, dry_run=False):
     if dry_run:
         print("=== CONFIG ===\n", payload)
     else:
-        client.publish(CONFIG_TOPIC, payload, retain=True)
-    print(f"[config] published {len(rows)} setpoints ({reason})")
-    return True
+        # QoS 0 without a socket is dropped, not queued: say so instead of "published".
+        info = client.publish(CONFIG_TOPIC, payload, retain=True)
+        if info.rc != mqtt.MQTT_ERR_SUCCESS:
+            print(f"[config] publish failed rc={info.rc} (broker offline?)", file=sys.stderr)
+            return False
+    complete = len(rows) == len(SNAPSHOT_REGS)
+    print(f"[config] published {len(rows)}/{len(SNAPSHOT_REGS)} setpoints ({reason})")
+    return complete
 
 def touch_heartbeat():
     """Bump the heartbeat file's mtime so the container healthcheck sees a live poll."""
@@ -292,6 +299,8 @@ def run(dry_run=False, once=False):
         if reason or scheduled:
             config_request["reason"] = None
             ok = publish_config(client, reason or "scheduled", dry_run=dry_run)
+            if data and not dry_run:
+                touch_heartbeat()  # the snapshot read is bounded (~20 s) but eats into the healthcheck window
             if scheduled:
                 if ok:
                     config_due = time.monotonic() + CONFIG_INTERVAL if CONFIG_INTERVAL > 0 else None

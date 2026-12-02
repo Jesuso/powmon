@@ -56,7 +56,7 @@
     "updated": "updated {{rel}} ago",
     "refresh": "Refresh",
     "empty": "no snapshot yet — press Refresh",
-    "refreshFailed": "inverter did not answer",
+    "refreshFailed": "could not reach the inverter",
     "refreshRecent": "just refreshed",
     "changelog": "Change log ({{n}})",
     "mains_to_battery_v": "Mains → Battery (release)",

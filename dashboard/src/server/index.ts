@@ -138,16 +138,25 @@ client.on("error", (e) => console.error("[mqtt] error", e.message));
 // fresh one (POST /api/config/refresh) park a resolver here.
 const configWaiters = new Set<(fresh: boolean) => void>();
 const CONFIG_REFRESH_TIMEOUT_MS = 30_000;
-// A refresh makes the collector read ~20 registers off the inverter. The route is
-// open (it changes nothing a user can set), so cap how often it can be triggered.
+// A refresh makes the collector read the setpoint registers off the inverter. The
+// route is open (it changes nothing a user can set), so at most one request per
+// cooldown reaches the collector, however many callers there are.
 const CONFIG_REFRESH_COOLDOWN_MS = 30_000;
+const CONFIG_REFRESH_MAX_WAITERS = 20;
 let lastConfigRefresh = 0;
 
 client.on("message", (topic, payload, packet) => {
   if (topic === `${BASE}/config`) {
     const snap = parseConfigSnapshot(payload.toString());
     if (!snap) { console.warn("[config] ignored malformed snapshot"); return; }
-    const changes = store.saveConfig(snap);
+    // Timestamps come from OUR clock: a live message is "now"; the retained copy
+    // replayed on (re)subscribe keeps its own time, never one from the future. A
+    // collector with a wrong clock can then neither hide nor outrank a snapshot.
+    const now = Date.now();
+    snap.ts = packet.retain ? Math.min(snap.ts, now) : now;
+    let changes: number;
+    try { changes = store.saveConfig(snap); }
+    catch (e) { console.error("[config] could not store snapshot:", (e as Error).message); return; }
     console.log(`[config] snapshot (${snap.reason}): ${snap.setpoints.length} setpoints, ${changes} changed`);
     // The retained copy replayed on (re)subscribe is not an answer to a request.
     if (!packet.retain) {
@@ -219,20 +228,25 @@ app.get("/api/states", async (req): Promise<StatesResponse> => {
 app.get("/api/config", async (): Promise<ConfigResponse> => store.config());
 
 // Ask the collector for a fresh snapshot and wait for it. 200 with the new data,
-// 429 inside the cooldown, 504 when the collector does not answer in time.
+// 429 inside the cooldown, 503 broker offline, 504 no answer in time.
+// Open on purpose, even under PUBLIC_READONLY / SETTINGS_PASSWORD: it triggers a
+// read-only register sweep and changes no setting (see docs/exposure.md).
 app.post("/api/config/refresh", async (_req, reply): Promise<ConfigResponse | { error: string }> => {
   const now = Date.now();
-  const wait = lastConfigRefresh + CONFIG_REFRESH_COOLDOWN_MS - now;
-  if (wait > 0 && configWaiters.size === 0) {
-    reply.header("Retry-After", String(Math.ceil(wait / 1000)));
+  const cooling = now - lastConfigRefresh < CONFIG_REFRESH_COOLDOWN_MS;
+  // Inside the cooldown a caller may only join a read that is already awaited.
+  if (cooling && (configWaiters.size === 0 || configWaiters.size >= CONFIG_REFRESH_MAX_WAITERS)) {
+    reply.header("Retry-After", String(Math.ceil((lastConfigRefresh + CONFIG_REFRESH_COOLDOWN_MS - now) / 1000)));
     return reply.code(429).send({ error: "refreshed moments ago" });
   }
   if (!client.connected) return reply.code(503).send({ error: "broker offline" });
   const fresh = await new Promise<boolean>((resolve) => {
     const done = (ok: boolean) => { clearTimeout(timer); configWaiters.delete(done); resolve(ok); };
     const timer = setTimeout(() => done(false), CONFIG_REFRESH_TIMEOUT_MS);
-    // Requests arriving while one is in flight share its snapshot.
-    if (configWaiters.size === 0) {
+    // Outside the cooldown always (re)publish, even with waiters parked: an
+    // earlier request may have been lost (QoS 0), and overlapping callers must
+    // not wait forever on it.
+    if (!cooling) {
       lastConfigRefresh = now;
       client.publish(`${BASE}/config/refresh`, "manual");
     }

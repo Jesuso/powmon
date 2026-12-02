@@ -1,17 +1,19 @@
 import type { ConfigSnapshot } from "../shared/types.ts";
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isInt = (v: unknown): v is number => Number.isInteger(v);
+const MIN_TS = Date.UTC(2020, 0, 1); // anything earlier is not an epoch-ms timestamp
 
 // Validate a <BASE>/config MQTT payload. Returns null for anything malformed so a
 // bad message can never reach the database. Setpoints that fail validation are
 // dropped individually; a snapshot with none left is rejected.
-export function parseConfigSnapshot(payload: string, now = Date.now()): ConfigSnapshot | null {
+// The caller decides which clock to trust for `ts` (see the MQTT handler).
+export function parseConfigSnapshot(payload: string): ConfigSnapshot | null {
   let o: unknown;
   try { o = JSON.parse(payload); } catch { return null; }
   if (!o || typeof o !== "object") return null;
   const { ts, reason, setpoints } = o as Record<string, unknown>;
-  // A clock a day ahead of ours would make every later snapshot look stale.
-  if (!isNum(ts) || ts <= 0 || ts > now + 86400_000) return null;
+  if (!isInt(ts) || ts < MIN_TS) return null;
   if (!Array.isArray(setpoints)) return null;
   const clean: ConfigSnapshot["setpoints"] = [];
   const seen = new Set<string>();
@@ -19,7 +21,7 @@ export function parseConfigSnapshot(payload: string, now = Date.now()): ConfigSn
     if (!s || typeof s !== "object") continue;
     const { key, param, reg, name, raw, value, unit } = s;
     if (typeof key !== "string" || !/^[a-z0-9_]{1,40}$/.test(key) || seen.has(key)) continue;
-    if (!isNum(param) || !isNum(reg) || !isNum(raw) || !isNum(value)) continue;
+    if (!isInt(param) || !isInt(reg) || !isInt(raw) || !isNum(value)) continue;
     seen.add(key);
     clean.push({
       key, param, reg, raw, value,

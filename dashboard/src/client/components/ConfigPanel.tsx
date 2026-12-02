@@ -27,7 +27,8 @@ export function ConfigPanel({ data, loading, error, onRefresh }: Props) {
   const [showLog, setShowLog] = useState(false);
   const setpoints = data?.setpoints ?? [];
   const history = data?.history ?? [];
-  const updatedTs = setpoints.length ? Math.max(...setpoints.map((s) => s.ts)) : null;
+  // Oldest confirmation: a partial snapshot must not make stale values look fresh.
+  const updatedTs = setpoints.length ? Math.min(...setpoints.map((s) => s.ts)) : null;
 
   return (
     <div className="card config-card">

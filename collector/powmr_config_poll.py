@@ -269,29 +269,55 @@ CREATE TABLE IF NOT EXISTS config_history (
 """
 
 
-def read_snapshot(ip, tries=8):
+def read_snapshot(ip, tries=8, deadline_s=20.0):
     """Read the curated confirmed setpoints (fn 0x03, read-only).
 
     Returns a list of dicts (key, param, reg, name, raw, value, unit), or None when
     no session could be opened. Registers that fail to read are skipped, so a
-    contended link yields a partial (possibly empty) list rather than bad values."""
+    contended link yields a partial (possibly empty) list rather than bad values —
+    compare its length with len(SNAPSHOT_REGS) to know whether it is complete.
+
+    The registers are fetched in blocks of 8 (a handful of requests instead of one
+    per setpoint). deadline_s bounds the whole read: the daemon calls this from its
+    poll loop, and a degraded link must not stall telemetry for minutes."""
     m = connect(ip, tries=tries)
     if not m:
         return None
-    rows = []
+    deadline = time.monotonic() + deadline_s
+    wanted = sorted({reg for *_x, reg in SNAPSHOT_REGS})
+    values = {}
     try:
-        for key, param, name, unit, scale, reg in SNAPSHOT_REGS:
-            raw, st = read_reg(m, reg)
-            if st != "ok":
-                print(f"  skip {key} (0x{reg:04X}): {st}", file=sys.stderr)
-                continue
-            rows.append({"key": key, "param": param, "reg": reg, "name": name,
-                         "raw": raw, "value": round(raw * scale, 1), "unit": unit})
+        i = 0
+        while i < len(wanted) and time.monotonic() < deadline:
+            start = wanted[i]
+            chunk = [r for r in wanted[i:] if r < start + 8]
+            i += len(chunk)
+            try:
+                regs = m.read_holding_registers(start, chunk[-1] - start + 1)
+                for r in chunk:
+                    values[r] = regs[r - start]
+            except Exception:
+                # An illegal address inside the span sinks the block: fall back to
+                # the registers we actually need, one by one, while time remains.
+                for r in chunk:
+                    if time.monotonic() >= deadline:
+                        break
+                    raw, st = read_reg(m, r, tries=2)
+                    if st == "ok":
+                        values[r] = raw
     finally:
         try:
             m.disconnect()
         except Exception:
             pass
+    rows = []
+    for key, param, name, unit, scale, reg in SNAPSHOT_REGS:
+        if reg not in values:
+            print(f"  skip {key} (0x{reg:04X}): not read", file=sys.stderr)
+            continue
+        raw = values[reg]
+        rows.append({"key": key, "param": param, "reg": reg, "name": name,
+                     "raw": raw, "value": round(raw * scale, 1), "unit": unit})
     return rows
 
 

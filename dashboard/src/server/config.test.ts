@@ -45,22 +45,34 @@ test("a snapshot older than the stored one is ignored", () => {
   assert.equal(history.length, 0);
 });
 
+const T = Date.UTC(2026, 0, 1);
+
 test("parseConfigSnapshot accepts the collector payload", () => {
-  const now = 5000;
-  const parsed = parseConfigSnapshot(JSON.stringify(snap(1000, 48, "manual")), now);
-  assert.deepEqual(parsed, snap(1000, 48, "manual"));
+  const parsed = parseConfigSnapshot(JSON.stringify(snap(T, 48, "manual")));
+  assert.deepEqual(parsed, snap(T, 48, "manual"));
 });
 
 test("parseConfigSnapshot rejects malformed payloads and drops bad setpoints", () => {
-  const now = 5000;
-  assert.equal(parseConfigSnapshot("not json", now), null);
-  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: 1000, setpoints: [] }), now), null);
-  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: "x", setpoints: [sp("a", 1)] }), now), null);
-  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: now + 2 * 86400_000, setpoints: [sp("a", 1)] }), now), null);
+  assert.equal(parseConfigSnapshot("not json"), null);
+  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: T, setpoints: [] })), null);
+  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: "x", setpoints: [sp("a", 1)] })), null);
+  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: 1, setpoints: [sp("a", 1)] })), null);
+  assert.equal(parseConfigSnapshot(JSON.stringify({ ts: T + 0.5, setpoints: [sp("a", 1)] })), null);
   const mixed = parseConfigSnapshot(JSON.stringify({
-    ts: 1000,
-    setpoints: [sp("ok_key", 1), { ...sp("bad key!", 1) }, { ...sp("nan", 1), value: "12" }, sp("ok_key", 2)],
-  }), now);
+    ts: T,
+    setpoints: [
+      sp("ok_key", 1), { ...sp("bad key!", 1) }, { ...sp("nan", 1), value: "12" },
+      { ...sp("frac_reg", 1), reg: 1.5 }, sp("ok_key", 2),
+    ],
+  }));
   assert.deepEqual(mixed?.setpoints.map((s) => s.key), ["ok_key"]);
   assert.equal(mixed?.reason, "snapshot");
+});
+
+test("a partial snapshot leaves the other setpoints' timestamps alone", () => {
+  const store = new Store(":memory:");
+  store.saveConfig(snap(1000, 48));
+  store.saveConfig({ ts: 2000, reason: "manual", setpoints: [sp("float_v", 52.4)] });
+  const ts = Object.fromEntries(store.config().setpoints.map((s) => [s.key, s.ts]));
+  assert.deepEqual(ts, { battery_to_mains_v: 1000, float_v: 2000 });
 });

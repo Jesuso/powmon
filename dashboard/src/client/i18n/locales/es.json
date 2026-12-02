@@ -95,7 +95,7 @@
     "updated": "actualizado hace {{rel}}",
     "refresh": "Actualizar",
     "empty": "sin snapshot aún — presiona Actualizar",
-    "refreshFailed": "el inversor no respondió",
+    "refreshFailed": "no se pudo leer el inversor",
     "refreshRecent": "recién actualizado",
     "changelog": "Historial de cambios ({{n}})",
     "mains_to_battery_v": "Red → Batería (liberación)",
