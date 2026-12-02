@@ -159,6 +159,7 @@ def read_reg(m, addr, tries=6):
 
     status: 'ok' | 'illegal' (addr rejected, link healthy) | 'busy' (link contended)
     """
+    rejected = 0
     for _ in range(tries):
         try:
             return m.read_holding_registers(addr, 1)[0], "ok"
@@ -166,9 +167,17 @@ def read_reg(m, addr, tries=6):
             # Is the link alive? A cheap read of a known-valid reg tells us.
             try:
                 m.read_holding_registers(NUDGE_REG, 1)
-                return None, "illegal"   # nudge worked -> target addr is the problem
             except Exception:
                 time.sleep(0.4)          # nudge failed too -> contention; back off, retry
+                continue
+            # Nudge worked, so the link is up — but one failure is not proof the
+            # address is bad: with the daemon polling the same stick a single frame
+            # can be lost between two good ones. Call it illegal only when the
+            # target fails twice with a healthy link in between.
+            rejected += 1
+            if rejected >= 2:
+                return None, "illegal"
+            time.sleep(0.2)
     return None, "busy"
 
 
