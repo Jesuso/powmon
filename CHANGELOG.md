@@ -31,6 +31,8 @@ All notable changes to PowMon are documented here. Format follows
 
 ### Fixed
 
+- Config register reads no longer report a valid address as `illegal` after a
+  single lost frame while the daemon is polling the same logger.
 - Setpoints panel no longer goes stale under Docker, where nothing ran
   `powmr_config_poll.py --save` and the collector could not reach the
   dashboard's database.
