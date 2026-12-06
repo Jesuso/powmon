@@ -114,27 +114,37 @@ def read_all():
         if r:
             for i, v in enumerate(r):
                 raw[start + i] = v
-    # energy block (32-bit little-endian word pairs)
-    energy = {}
-    e = rd(m, 0xF02C, 0x12)
-    if e:
-        eb = {0xF02C + i: v for i, v in enumerate(e)}
-        energy = {
-            "today_pv_kwh":     round(eb.get(0xF02F, 0) * 0.1, 1),
-            "today_load_kwh":   round(eb.get(0xF030, 0) * 0.1, 1),
-            "today_grid_kwh":   round(eb.get(0xF03D, 0) * 0.1, 1),  # 0xF03D = Today Energy Import (grid buy). 0xF02C is EXPORT (always 0 on this load-only system)
-            "today_charge_ah":  eb.get(0xF02D, 0),
-            "today_discharge_ah": eb.get(0xF02E, 0),
-            "total_charge_ah":  u32_le(eb.get(0xF034, 0), eb.get(0xF035, 0)),
-            "total_discharge_ah": u32_le(eb.get(0xF036, 0), eb.get(0xF037, 0)),
-            "total_pv_kwh":     round(u32_le(eb.get(0xF038, 0), eb.get(0xF039, 0)) * 0.1, 1),
-            "total_load_kwh":   round(u32_le(eb.get(0xF03A, 0), eb.get(0xF03B, 0)) * 0.1, 1),
-        }
+    e = rd(m, *ENERGY_BLOCK)
     try:
         m.disconnect()
     except Exception:
         pass
+    out = decode(raw)
+    out.update(decode_energy(e))
+    return out
 
+ENERGY_BLOCK = (0xF02C, 0x12)
+
+def decode_energy(e):
+    """Energy counters from the ENERGY_BLOCK read (32-bit values are little-endian
+    word pairs). Empty dict when the read failed."""
+    if not e:
+        return {}
+    eb = {ENERGY_BLOCK[0] + i: v for i, v in enumerate(e)}
+    return {
+        "today_pv_kwh":     round(eb.get(0xF02F, 0) * 0.1, 1),
+        "today_load_kwh":   round(eb.get(0xF030, 0) * 0.1, 1),
+        "today_grid_kwh":   round(eb.get(0xF03D, 0) * 0.1, 1),  # 0xF03D = Today Energy Import (grid buy). 0xF02C is EXPORT (always 0 on this load-only system)
+        "today_charge_ah":  eb.get(0xF02D, 0),
+        "today_discharge_ah": eb.get(0xF02E, 0),
+        "total_charge_ah":  u32_le(eb.get(0xF034, 0), eb.get(0xF035, 0)),
+        "total_discharge_ah": u32_le(eb.get(0xF036, 0), eb.get(0xF037, 0)),
+        "total_pv_kwh":     round(u32_le(eb.get(0xF038, 0), eb.get(0xF039, 0)) * 0.1, 1),
+        "total_load_kwh":   round(u32_le(eb.get(0xF03A, 0), eb.get(0xF03B, 0)) * 0.1, 1),
+    }
+
+def decode(raw):
+    """Typed fields from a {register address: raw value} map of the BLOCKS reads."""
     out = {}
     for addr, (key, scale, unit, signed) in FIELDS.items():
         if addr not in raw:
@@ -148,12 +158,12 @@ def read_all():
     # derived: PV total. This SRNE/PowMr firmware leaves 0x010A (pv_total_power)
     # at 0 on single-MPPT units; the real solar power lives in pv1_power (0x0109).
     # Backfill the total from the per-string powers when the reported total is 0.
-    if not out.get("pv_total_power"):
-        out["pv_total_power"] = out.get("pv1_power", 0) + out.get("pv2_power", 0)
+    # Only when the PV block was actually read: a lost block must not become "0 W".
+    if "pv1_power" in out and not out.get("pv_total_power"):
+        out["pv_total_power"] = out["pv1_power"] + out.get("pv2_power", 0)
     # derived: battery power, + = charging (flip PDF discharge-positive convention)
     if "battery_voltage" in out and "battery_current" in out:
         out["battery_power"] = round(-out["battery_voltage"] * out["battery_current"], 1)
-    out.update(energy)
     return out
 
 def main():

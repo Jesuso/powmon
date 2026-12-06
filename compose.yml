@@ -45,7 +45,8 @@ services:
       INVERTER_IP: ${INVERTER_IP:?set INVERTER_IP in .env (copy .env.example)}
       LOGGER_SERIAL: ${LOGGER_SERIAL:?set LOGGER_SERIAL in .env (copy .env.example)}
       INVERTER_PORT: ${INVERTER_PORT:-8899}
-      POLL_INTERVAL: ${POLL_INTERVAL:-10}
+      POLL_INTERVAL: ${POLL_INTERVAL:-10} # seconds between published states (each is the mean of the samples in between)
+      SAMPLE_INTERVAL: ${SAMPLE_INTERVAL:-1} # seconds between inverter reads
       CONFIG_INTERVAL: ${CONFIG_INTERVAL:-86400} # seconds between setpoint snapshots (0 = only on request)
       BASE_TOPIC: ${BASE_TOPIC:-solar/inverter}
       DISCOVERY_PREFIX: ${DISCOVERY_PREFIX:-homeassistant}
