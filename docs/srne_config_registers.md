@@ -48,7 +48,7 @@ nominal): mains charging is disabled.
 | `0xE001` | PvChgCurrSet | [36] | 20.0 A | ×0.1 A ✅ |
 | `0xE002` | BatRateCap | — | 100 Ah | ×1 |
 | `0xE003` | BatRateVolt | — | 48 V | ×1 |
-| `0xE004` | BatTypeSet | [08] | 2 = FLD | enum (0=user,1=SLD,2=FLD,3=GEL,4+=Li) |
+| `0xE004` | BatTypeSet | [08] | 2 = FLD | enum (0=user,1=SLD,2=FLD,3=GEL,4–13=Li, 14=NoBatt on fw V2.31.04+) |
 | `0xE005` | BatOverVolt | — | 62.0 V | ×0.4 |
 | `0xE006` | BatChgLimitVolt (over-charge protection) | — | 57.6 V | ×0.4 — NOT [09] |
 | `0xE007` | BatConstChgVolt (equalize V) | [17] | 59.2 V | ×0.4 ✅ |
@@ -86,7 +86,7 @@ nominal): mains charging is disabled.
 | `0xE200` | Rs485AddrSet | [30] | 1 | ×1 |
 | `0xE201` | ParallMode | — | 0 | enum |
 | `0xE202`/`0xE203` | PassWordSet / PassWordInput | — | (reads 666 / 0) | write regs |
-| `0xE204` | OutputPriority | [01] | 0 = SOL (PV1ST) | enum 0=SOL,1=UTI,2=SBU |
+| `0xE204` | OutputPriority | [01] | 0 = SOL (PV1ST) | enum 0=SOL,1=UTI,2=SBU, 3=MIXLOD on fw V2.31.04+ |
 | `0xE205` | IbattLineChgLimit | [28] | 30.0 A | ×0.1 A |
 | `0xE206` | **BattEqualChgEnable** | [16] | 1 = ENA | enum |
 | `0xE207` | N_G_FuncEn | [63] | 1 = ENA | enum |
@@ -104,7 +104,7 @@ nominal): mains charging is disabled.
 | `0xE213` | RecordFaultEnable | — | 1 | enum |
 | `0xE214`/`0xE215` | BmsErrStopEnable / BmsCommEnable | [32]? | 0 / 0 | enum |
 | `0xE21B` | Rs485BmsProtocol | [32]? | 7 | enum |
-| `0xE21E` | OutputPhaseSet | [31] | (illegal on this fw) | enum |
+| `0xE21C`–`0xE21F` | unknown (`0xE21E` may be OutputPhaseSet [31]) | — | illegal on fw V2.31.01; read 7, 7, 2, 2 on V2.31.07 | unconfirmed |
 
 ## Device control commands (`0xDF0x`, WRITE-ONLY — fn 0x06, never sweep-write)
 

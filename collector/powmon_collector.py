@@ -139,7 +139,9 @@ class Link:
             raw.update({start + i: v for i, v in enumerate(r)})
         f = P.decode(raw)
         # A frame that decodes to nonsense is a corrupted read, not a measurement.
-        if not (20 <= f["battery_voltage"] <= 70 and f["machine_state"] in P.MACHINE_STATE):
+        # No lower bound on battery voltage: with battery type [08] = NoBatt
+        # (firmware V2.31.04+) the open terminals read 1-2 V and that is real.
+        if not (0 <= f["battery_voltage"] <= 70 and f["machine_state"] in P.MACHINE_STATE):
             print(f"[link] implausible frame dropped: batV={f['battery_voltage']} "
                   f"state={f['machine_state']}", file=sys.stderr)
             return None

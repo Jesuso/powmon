@@ -40,7 +40,7 @@ from powmr_config_poll import DEFAULT_IP, connect, read_reg
 # key: (lcd param, register, scale, unit, min, max, step, label)
 # Voltages are 12V-normalized x0.4 on this 48V bank (raw = V / 0.4).
 WRITABLE = {
-    "output_priority":    (1, 0xE204, 1.0, "", 0, 2, 1, "Output priority (0=PV1ST, 1=AC1ST, 2=BT1ST)"),
+    "output_priority":    (1, 0xE204, 1.0, "", 0, 3, 1, "Output priority (0=PV1ST, 1=AC1ST, 2=BT1ST, 3=MIXLOD fw V2.31.04+)"),
     "charge_priority":    (6, 0xE20F, 1.0, "", 0, 3, 1, "Charge src (0=PV1st,1=AC1st,2=hybrid,3=onlyPV)"),
     "battery_to_mains_v": (4, 0xE01B, 0.4, "V", 40.0, 52.0, 0.4, "Battery -> Mains (bypass)"),
     "mains_to_battery_v": (5, 0xE022, 0.4, "V", 48.0, 60.0, 0.4, "Mains -> Battery (release)"),

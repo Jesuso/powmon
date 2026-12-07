@@ -70,7 +70,7 @@ CONFIG_LABELS = {
     0xE001: "[36] PvChgCurrSet = Max PV Charge Current (x0.1 A) CONFIRMED",
     0xE002: "BatRateCap (Ah, x1)",
     0xE003: "BatRateVolt (V, x1)",
-    0xE004: "[08] BatTypeSet enum (0=user,1=SLD,2=FLD,3=GEL,4+=Li)",
+    0xE004: "[08] BatTypeSet enum (0=user,1=SLD,2=FLD,3=GEL,4-13=Li, 14=NoBatt on fw V2.31.04+)",
     0xE005: "BatOverVolt = charge OV protection (x0.4)",
     0xE006: "BatChgLimitVolt = over-charge protection (x0.4) -- NOT [09]",
     0xE007: "[17] BatConstChgVolt = Equalize V (x0.4) CONFIRMED",
@@ -111,7 +111,7 @@ CONFIG_LABELS = {
     0xE201: "ParallMode",
     0xE202: "PassWordSet (W)",
     0xE203: "PassWordInput (W)",
-    0xE204: "[01] OutputPriority enum (0=SOL/PV1ST, 1=UTI, 2=SBU)",
+    0xE204: "[01] OutputPriority enum (0=SOL/PV1ST, 1=UTI/AC1ST, 2=SBU/BT1ST, 3=MIXLOD on fw V2.31.04+)",
     0xE205: "[28] IbattLineChgLimit = Grid Charge Current (x0.1 A)",
     0xE206: "[16] BattEqualChgEnable (1=ENA)",
     0xE207: "[63] N_G_FuncEn",
@@ -130,7 +130,12 @@ CONFIG_LABELS = {
     0xE214: "BmsErrStopEnable",
     0xE215: "BmsCommEnable",
     0xE21B: "[32]? Rs485BmsProtocol",
-    0xE21E: "[31] OutputPhaseSet",
+    # 0xE21C-0xE21F were illegal on fw V2.31.01 and read 7, 7, 2, 2 on V2.31.07.
+    # Meaning unconfirmed (one may be the hidden ToGrid/ToLoad feed-in option).
+    0xE21C: "unknown (new on fw V2.31.07)",
+    0xE21D: "unknown (new on fw V2.31.07)",
+    0xE21E: "[31]? OutputPhaseSet (unconfirmed; readable since fw V2.31.07)",
+    0xE21F: "unknown (new on fw V2.31.07)",
     # [21] Equalize Start-Stop = 0xDF0D BattEqualChgImmediate (WRITE-ONLY command)
 }
 
