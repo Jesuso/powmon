@@ -145,6 +145,10 @@ and `0xE009` (float) down to the same value if they exceed it, while the LCD men
 items [11]/[17] keep displaying their old values — the registers are authoritative,
 the menu display is stale.
 
+`powmr_config_set.py` writes the three (`boost_v`, `float_v`, `equalize_v`, 48.0–58.4 V)
+only as a set that keeps float ≤ boost ≤ equalize, and orders the writes so no step
+triggers the clamp. They need [08] = USER; with a preset type the write is refused.
+
 ## Perturbation test log (2026-06-10)
 
 Method: bump colliding params on the LCD by *distinct* deltas, re-sweep read-only, diff.

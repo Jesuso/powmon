@@ -47,6 +47,12 @@ WRITABLE = {
     "charge_priority":    (6, 0xE20F, 1.0, "", 0, 3, 1, "Charge src (0=PV1st,1=AC1st,2=hybrid,3=onlyPV)"),
     "battery_to_mains_v": (4, 0xE01B, 0.4, "V", 40.0, 52.0, 0.4, "Battery -> Mains (bypass)"),
     "mains_to_battery_v": (5, 0xE022, 0.4, "V", 48.0, 60.0, 0.4, "Mains -> Battery (release)"),
+    # Charge voltages, writable only with battery type [08] = USER. The firmware keeps
+    # float <= boost <= equalize by clamping the other two when boost moves (see the doc),
+    # so the three are ordered here and written so that no step needs a clamp.
+    "boost_v":            (9, 0xE008, 0.4, "V", 48.0, 58.4, 0.4, "Boost (absorption) voltage"),
+    "float_v":            (11, 0xE009, 0.4, "V", 48.0, 58.4, 0.4, "Float voltage"),
+    "equalize_v":         (17, 0xE007, 0.4, "V", 48.0, 58.4, 0.4, "Equalization voltage"),
     "over_discharge_v":   (12, 0xE00D, 0.4, "V", 40.0, 52.0, 0.4, "Over-discharge (output off after [13] delay)"),
     "undervolt_alarm_v":  (14, 0xE00C, 0.4, "V", 40.0, 52.0, 0.4, "Under-voltage alarm (warning only)"),
     "discharge_limit_v":  (15, 0xE00E, 0.4, "V", 40.0, 52.0, 0.4, "Discharge limit (immediate shutdown)"),
@@ -136,6 +142,8 @@ def cross_error(state):
         return "under_v_recovery_v must stay above over_discharge_v (output could never come back)"
     if not s["over_discharge_v"] < s["undervolt_alarm_v"]:
         return "undervolt_alarm_v must stay above over_discharge_v (the alarm should warn before the cut-off)"
+    if not s["float_v"] <= s["boost_v"] <= s["equalize_v"]:
+        return "need float_v <= boost_v <= equalize_v (the firmware clamps the others to boost otherwise)"
     if s["charge_priority"] == 3 and s["max_pv_charge_a"] <= 0:
         return "max_pv_charge_a=0 with charge_priority=3 (only PV) would stop all charging"
     return None
