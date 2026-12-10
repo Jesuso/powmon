@@ -75,14 +75,20 @@
     "mains_to_battery_v": "→ Batería",
     "float_v": "Flotación",
     "boost_v": "Absorción",
-    "equalize_v": "Ecualización"
+    "equalize_v": "Ecualización",
+    "battery_recharge_v": "Recarga",
+    "overdischarge_v": "Sobredescarga",
+    "discharge_limit_v": "Corte"
   },
   "chartTip": {
     "battery_to_mains_v": "Por debajo de {{v}} V el inversor deja de usar la batería y pasa la salida a la red (bypass).",
     "mains_to_battery_v": "Por encima de {{v}} V la salida vuelve de la red a la batería (inversor).",
     "float_v": "Etapa de flotación: con la batería llena, el cargador la mantiene en {{v}} V.",
     "boost_v": "Etapa de absorción: tras la carga bulk, el cargador mantiene la batería en {{v}} V (máx {{boostMins}} min) y luego baja a flotación.",
-    "equalize_v": "Ecualización: cada {{eqDays}} días el cargador sube la batería a {{v}} V durante {{eqMins}} min para balancear las celdas — el voltaje sube aunque la carga no cambie."
+    "equalize_v": "Ecualización: cada {{eqDays}} días el cargador sube la batería a {{v}} V durante {{eqMins}} min para balancear las celdas — el voltaje sube aunque la carga no cambie.",
+    "battery_recharge_v": "Tras una carga completa el cargador descansa; cuando la batería baja de {{v}} V vuelve a cargar.",
+    "overdischarge_v": "Por debajo de {{v}} V durante más tiempo que el retardo de sobredescarga, el inversor apaga su salida.",
+    "discharge_limit_v": "Por debajo de {{v}} V el inversor apaga su salida de inmediato."
   },
   "band": {
     "title": "Línea de modo / carga",

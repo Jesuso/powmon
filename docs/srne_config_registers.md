@@ -48,7 +48,7 @@ nominal): mains charging is disabled.
 | `0xE001` | PvChgCurrSet | [36] | 20.0 A | ×0.1 A ✅ |
 | `0xE002` | BatRateCap | — | 100 Ah | ×1 |
 | `0xE003` | BatRateVolt | — | 48 V | ×1 |
-| `0xE004` | BatTypeSet | [08] | 2 = FLD | enum (0=user,1=SLD,2=FLD,3=GEL,4+=Li) |
+| `0xE004` | BatTypeSet | [08] | 2 = FLD | enum (0=user,1=SLD,2=FLD,3=GEL,4–13=Li, 14=NoBatt on fw V2.31.04+) |
 | `0xE005` | BatOverVolt | — | 62.0 V | ×0.4 |
 | `0xE006` | BatChgLimitVolt (over-charge protection) | — | 57.6 V | ×0.4 — NOT [09] |
 | `0xE007` | BatConstChgVolt (equalize V) | [17] | 59.2 V | ×0.4 ✅ |
@@ -86,7 +86,7 @@ nominal): mains charging is disabled.
 | `0xE200` | Rs485AddrSet | [30] | 1 | ×1 |
 | `0xE201` | ParallMode | — | 0 | enum |
 | `0xE202`/`0xE203` | PassWordSet / PassWordInput | — | (reads 666 / 0) | write regs |
-| `0xE204` | OutputPriority | [01] | 0 = SOL (PV1ST) | enum 0=SOL,1=UTI,2=SBU |
+| `0xE204` | OutputPriority | [01] | 0 = SOL (PV1ST) | enum 0=SOL,1=UTI,2=SBU, 3=MIXLOD on fw V2.31.04+ |
 | `0xE205` | IbattLineChgLimit | [28] | 30.0 A | ×0.1 A |
 | `0xE206` | **BattEqualChgEnable** | [16] | 1 = ENA | enum |
 | `0xE207` | N_G_FuncEn | [63] | 1 = ENA | enum |
@@ -104,7 +104,7 @@ nominal): mains charging is disabled.
 | `0xE213` | RecordFaultEnable | — | 1 | enum |
 | `0xE214`/`0xE215` | BmsErrStopEnable / BmsCommEnable | [32]? | 0 / 0 | enum |
 | `0xE21B` | Rs485BmsProtocol | [32]? | 7 | enum |
-| `0xE21E` | OutputPhaseSet | [31] | (illegal on this fw) | enum |
+| `0xE21C`–`0xE21F` | unknown (`0xE21E` may be OutputPhaseSet [31]) | — | illegal on fw V2.31.01; read 7, 7, 2, 2 on V2.31.07 | unconfirmed |
 
 ## Device control commands (`0xDF0x`, WRITE-ONLY — fn 0x06, never sweep-write)
 
@@ -225,3 +225,32 @@ write), publishing retained JSON on `<BASE_TOPIC>/config`. The dashboard upserts
 it into the `config` table; `config_history` gets a row when a value
 changed or is seen for the first time. `--save` remains as a manual path that needs direct access to
 the database file.
+
+## Firmware V2.31.07 mapping (LCD perturbation, 2026-12-09)
+
+Three rounds of LCD edits plus a reverse check (tool writes, LCD read), each diffed against a full
+sweep of 0xE000–0xE04D and 0xE200–0xE221. Every change moved exactly the expected register.
+
+| LCD | Register | Encoding | LCD range / step |
+|---|---|---|---|
+| [07] Max charge current | `0xE20A` | ×0.1 A | 0–100 A / 5 A |
+| [11] Float | `0xE009` | ×0.4 V | accepts 52.8 V (below the manual's 54 V) |
+| [12] Over-discharge | `0xE00D` | ×0.4 V | 0.4 V |
+| [13] Over-discharge delay | `0xE010` | s | 5–50 s / 5 s |
+| [14] Under-voltage alarm | `0xE00C` | ×0.4 V | 0.4 V |
+| [15] Discharge limit | `0xE00E` | ×0.4 V | 0.4 V |
+| [26] Mode-change alarm | `0xE211` | 0/1 | |
+| [28] Grid charge current | `0xE205` | ×0.1 A | 0–40 A / 5 A |
+| [57] Tail current | `0xE01C` | ×0.1 A | 2–10 A / 1 A (cannot go below 2 A) |
+| [78] Battery hybrid discharge | `0xE021` | ×0.1 A | 95 A accepted; full range not probed |
+| [40]–[45] charge windows | `0xE026`–`0xE02B` | hour×256 + minute | |
+| [46] sectional charge enable | `0xE02C` | by position, not perturbed | |
+| [47]–[52] discharge windows | `0xE02D`–`0xE032` | hour×256 + minute | |
+| [53] sectional discharge enable | `0xE033` | by position, not perturbed | |
+
+[08] reads 0 = USER after the type switch. [58]–[62] (SOC menus) are hidden on the LCD without a BMS;
+their registers (`0xE01E`, `0xE00F`, `0xE01D`, `0xE01F`, `0xE020`) match the manual defaults but are unconfirmed.
+
+New readable space on V2.31.07: `0xE002` (reads 100; was illegal), `0xE03A`–`0xE04D` (voltage-looking
+preset tables, unknown, never write), `0xE220` = 4, `0xE221` = 8. Not perturbed: [02] [03] [22]–[25] [27]
+[30]–[33] [38] [39] [54]–[56] (comms or protection; [32] could cut the Solarman stick).
