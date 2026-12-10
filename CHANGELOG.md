@@ -8,6 +8,15 @@ All notable changes to PowMon are documented here. Format follows
 
 ### Added
 
+- Battery chart: volts on the left axis, SOC on the right (fixed 0–100 %).
+  New reference lines for battery recharge [37], over-discharge [12] and
+  discharge limit [15]. The [04]/[05] switch lines are hidden when the output
+  priority is AC1ST or MIXLOD, where they have no effect.
+- `powmr_config_set.py` writes [07], [10], [13], [28], [57], [78] and the
+  sectional time windows [40]–[45] / [47]–[52] (`HH:MM`), with the ranges and
+  steps the V2.31.07 LCD allows. The setpoint snapshot adds [08], [13] and [78].
+  V2.31.07 register mapping documented in `docs/srne_config_registers.md`.
+
 - **Inverter setpoints refresh themselves.** The collector reads the config
   registers at start, every `CONFIG_INTERVAL` (default 24 h) and whenever
   something publishes to `<BASE_TOPIC>/config/refresh`, and publishes the

@@ -259,6 +259,9 @@ SNAPSHOT_REGS = [
     ("max_pv_charge_a",     36, "Max PV Charger Current",     "A", 0.1, 0xE001),
     ("battery_recharge_v",  37, "Battery Recharge Voltage",   "V", 0.4, 0xE00A),
     ("tail_current_a",      57, "Charge Tail Current cutoff", "A", 0.1, 0xE01C),
+    ("battery_type",        8,  "Battery Type (0=USER)",       "", 1.0, 0xE004),
+    ("overdischarge_delay_s", 13, "Over-discharge Delay",      "s", 1.0, 0xE010),
+    ("hybrid_discharge_a",  78, "Battery Hybrid Discharge",   "A", 0.1, 0xE021),
 ]
 
 DDL = """
