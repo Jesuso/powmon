@@ -145,6 +145,22 @@ and `0xE009` (float) down to the same value if they exceed it, while the LCD men
 items [11]/[17] keep displaying their old values — the registers are authoritative,
 the menu display is stale.
 
+`powmr_config_set.py` writes the three (`boost_v`, `float_v`, `equalize_v`)
+with boost as the ceiling: it accepts only an end state with float ≤ boost and
+equalize ≤ boost, and orders the writes so no step puts either above boost (the one
+case the clamp was seen in). It also refuses float above 55.2 V, float at or below
+[37], boost at or below [35], and, with output priority PV1ST or BT1ST (the only
+modes where [05] acts), boost below [05].
+Tested on the device 2026-12-07: all three 48.0 → 52.4 V with [08] = USER, each read
+back, no neighbour moved. Not tested: a write with a preset battery type, and whether
+a Modbus write of equalize above boost is clamped the way the LCD edit is.
+
+Floors differ by firmware. On V2.31.01 (2026-12-07, before the upgrade) all three
+accepted 48.0 V. On V2.31.07 (probed 2026-12-09) the device answers Modbus exception 3
+"illegal data value" to boost 52.8 V, equalize 52.8 V and float 52.4 V, and accepts
+float 52.8 V. The tool's ranges follow V2.31.07: boost and equalize 54.0–58.4 V, float
+52.8–58.4 V.
+
 ## Perturbation test log (2026-06-10)
 
 Method: bump colliding params on the LCD by *distinct* deltas, re-sweep read-only, diff.

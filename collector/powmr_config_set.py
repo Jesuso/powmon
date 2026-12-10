@@ -47,6 +47,14 @@ WRITABLE = {
     "charge_priority":    (6, 0xE20F, 1.0, "", 0, 3, 1, "Charge src (0=PV1st,1=AC1st,2=hybrid,3=onlyPV)"),
     "battery_to_mains_v": (4, 0xE01B, 0.4, "V", 40.0, 52.0, 0.4, "Battery -> Mains (bypass)"),
     "mains_to_battery_v": (5, 0xE022, 0.4, "V", 48.0, 60.0, 0.4, "Mains -> Battery (release)"),
+    # Charge voltages, meant for battery type [08] = USER. Observed on the device: editing
+    # boost drags float and equalize DOWN to it when they exceed it (see the doc). So boost
+    # is the ceiling of the three here, and the writes are ordered to never exceed it.
+    # Floors probed on fw V2.31.07 (2026-12-09): the device answers "illegal value" to
+    # boost 52.8 V, equalize 52.8 V and float 52.4 V; float 52.8 V is accepted.
+    "boost_v":            (9, 0xE008, 0.4, "V", 54.0, 58.4, 0.4, "Boost (absorption) voltage"),
+    "float_v":            (11, 0xE009, 0.4, "V", 52.8, 58.4, 0.4, "Float voltage"),
+    "equalize_v":         (17, 0xE007, 0.4, "V", 54.0, 58.4, 0.4, "Equalization voltage"),
     "over_discharge_v":   (12, 0xE00D, 0.4, "V", 40.0, 52.0, 0.4, "Over-discharge (output off after [13] delay)"),
     "undervolt_alarm_v":  (14, 0xE00C, 0.4, "V", 40.0, 52.0, 0.4, "Under-voltage alarm (warning only)"),
     "discharge_limit_v":  (15, 0xE00E, 0.4, "V", 40.0, 52.0, 0.4, "Discharge limit (immediate shutdown)"),
@@ -85,6 +93,10 @@ def from_raw(key, raw):
     return round(raw * scale, 2)
 
 
+# The inverter's own flooded preset floats at 55.2 V; nothing above that is a float voltage.
+MAX_FLOAT_V = 55.2
+
+
 def to_raw(key, value):
     _, _, scale, unit, lo, hi, step, _ = WRITABLE[key]
     if scale == HHMM:
@@ -93,7 +105,7 @@ def to_raw(key, value):
             raise ValueError(f"{key}={h:02d}:{m:02d} is not a time of day")
         return h * 256 + m
     if not lo <= value <= hi:
-        raise ValueError(f"{key}={value}{unit} outside manual range {lo}..{hi}{unit}")
+        raise ValueError(f"{key}={value}{unit} outside allowed range {lo}..{hi}{unit}")
     steps = round((value - lo) / step)
     if abs(lo + steps * step - value) > 1e-6:
         raise ValueError(f"{key}={value}{unit} not on a {step}{unit} step from {lo}")
@@ -136,6 +148,18 @@ def cross_error(state):
         return "under_v_recovery_v must stay above over_discharge_v (output could never come back)"
     if not s["over_discharge_v"] < s["undervolt_alarm_v"]:
         return "undervolt_alarm_v must stay above over_discharge_v (the alarm should warn before the cut-off)"
+    if not (s["float_v"] <= s["boost_v"] and s["equalize_v"] <= s["boost_v"]):
+        return "need float_v <= boost_v and equalize_v <= boost_v (the firmware clamps both down to boost)"
+    if s["float_v"] > MAX_FLOAT_V:
+        return f"float_v above {MAX_FLOAT_V} V would hold a lead-acid bank at an absorption voltage for good"
+    if not s["float_v"] > s["battery_recharge_v"]:
+        return "float_v must stay above battery_recharge_v (float under the re-boost point makes boost and float cycle)"
+    if not s["boost_v"] > s["under_v_recovery_v"]:
+        return "boost_v must stay above under_v_recovery_v (the bank could never charge back to the recovery voltage)"
+    # [05] only acts in PV1ST (0) and BT1ST (2), like [04]; under AC1ST/MIXLOD it is inert.
+    if s["output_priority"] in (0, 2) and not s["boost_v"] >= s["mains_to_battery_v"]:
+        return ("boost_v below mains_to_battery_v with a battery/PV-first output priority: once on mains "
+                "the bank never reaches the release voltage, so the inverter stays on mains")
     if s["charge_priority"] == 3 and s["max_pv_charge_a"] <= 0:
         return "max_pv_charge_a=0 with charge_priority=3 (only PV) would stop all charging"
     return None
@@ -216,6 +240,13 @@ def main():
                 mark = f"  ->  {from_raw(key, raw_plan[key])} {unit}" + ("  (unchanged)" if raw_plan[key] == current_raw[key] else "")
             print(f"[{param:02d}] {label:30} {current[key]} {unit}{mark}")
 
+        if not plan:
+            # Listing must work even when the device sits in a state the rules reject.
+            err = cross_error(current)
+            if err:
+                print(f"\nWARNING, current state: {err}", file=sys.stderr)
+            print("\nnothing to write")
+            return
         check_cross(current, plan)
         todo = {k: r for k, r in raw_plan.items() if r != current_raw[k]}
         if not todo:

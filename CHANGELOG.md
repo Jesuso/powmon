@@ -28,7 +28,10 @@ All notable changes to PowMon are documented here. Format follows
   setpoints, dry run by default. Checks range, step and threshold ordering,
   orders the writes so no intermediate state is invalid, reads everything back,
   and asks the daemon for a fresh snapshot. Covers the under-voltage alarm [14]
-  too. Included in the collector image, so
+  too, and the boost [09], float [11] and equalize [17] voltages, with boost as
+  the ceiling of the three and the floors fw V2.31.07 accepts (boost and
+  equalize 54.0 V, float 52.8 V). The boost ≥ [05] rule only applies in
+  PV1ST/BT1ST, where [05] acts. Included in the collector image, so
   it can be run with `docker compose exec collector`.
 - Optional **`SETTINGS_PASSWORD`** gate on settings writes. Unset → no gate
   (unchanged). When set, `PUT /api/settings` requires a session minted by
