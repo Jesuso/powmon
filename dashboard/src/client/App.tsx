@@ -18,14 +18,21 @@ import {
 } from "../shared/types.ts";
 
 // Battery-chart reference lines drawn from live config setpoints (drift-proof).
-// All voltages → right axis. Labels/tips live in i18n (chartRef.* / chartTip.*).
+// Volts sit on the left axis (SOC % is the right one). Labels/tips live in i18n
+// (chartRef.* / chartTip.*).
 const BATTERY_REFS: { key: string; color: string }[] = [
   { key: "battery_to_mains_v", color: "#ef4444" },
   { key: "mains_to_battery_v", color: "#f59e0b" },
   { key: "float_v", color: "#14b8a6" },
   { key: "boost_v", color: "#0ea5e9" },
   { key: "equalize_v", color: "#ec4899" },
+  { key: "battery_recharge_v", color: "#22c55e" },
+  { key: "overdischarge_v", color: "#f97316" },
+  { key: "discharge_limit_v", color: "#b91c1c" },
 ];
+// [04]/[05] only act in PV1ST/BT1ST. Under these output priorities they are inert.
+const OUTPUT_PRIORITY_IGNORES_SWITCH_V = new Set([1 /* AC1ST */, 3 /* MIXLOD */]);
+const SWITCH_V_KEYS = new Set(["battery_to_mains_v", "mains_to_battery_v"]);
 
 const META = Object.fromEntries(NUMERIC_FIELDS.map((f) => [f.key, f])) as Record<string, FieldMeta>;
 
@@ -375,6 +382,8 @@ export function App() {
       const v = m.get(key);
       if (typeof v !== "number") return [];
       if (key === "equalize_v" && m.get("equalize_enable") === 0) return [];
+      const prio = m.get("output_priority");
+      if (SWITCH_V_KEYS.has(key) && prio != null && OUTPUT_PRIORITY_IGNORES_SWITCH_V.has(prio)) return [];
       const tipVars = {
         v,
         boostMins: m.get("boost_duration_min"),
@@ -382,7 +391,7 @@ export function App() {
         eqDays: m.get("equalize_interval_d"),
       };
       return [{
-        value: v, color, axis: "right" as const,
+        value: v, color, axis: "left" as const,
         label: `${t(`chartRef.${key}`)} ${v}`,
         tip: t(`chartTip.${key}`, tipVars),
       }];
@@ -528,7 +537,7 @@ export function App() {
                 .map((p) => (
                 <TimeSeriesChart key={p.id} title={t(`panel.${p.id}`)} unit={p.unit} series={p.metas} data={points}
                   seriesRight={p.metasRight.length ? p.metasRight : undefined}
-                  unitRight={p.unitRight} leftDomain={p.leftDomain}
+                  unitRight={p.unitRight} leftDomain={p.leftDomain} rightDomain={p.rightDomain}
                   domain={domain} hoverT={hoverT} onHover={setHoverT} onZoom={applyZoom}
                   gaps={gaps} gapThreshold={gapThreshold} nights={nights}
                   refLines={p.id === "battery" ? batteryRefs : undefined}

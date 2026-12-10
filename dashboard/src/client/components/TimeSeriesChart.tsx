@@ -25,10 +25,11 @@ interface Props {
   title: string;
   unit: string;
   series: FieldMeta[];
-  // Second value axis on the right (e.g. battery: SOC % left, volts right).
+  // Second value axis on the right (e.g. battery: volts left, SOC % right).
   seriesRight?: FieldMeta[];
   unitRight?: string;
   leftDomain?: [number, number]; // fixed left-axis domain (skip autoscale)
+  rightDomain?: [number, number]; // fixed right-axis domain (skip autoscale)
   data: HistoryPoint[];
   domain: [number, number];
   hoverT: number | null;
@@ -70,7 +71,7 @@ function nearest(data: HistoryPoint[], t: number): HistoryPoint | null {
 
 type InnerProps = Omit<Props, "title"> & { width: number; height: number };
 
-function Inner({ width, height, series, seriesRight = [], leftDomain, data, domain, hoverT, onHover, onZoom, gaps, gapThreshold, nights = [], refLines = [], compareData, compareLabel, money }: InnerProps) {
+function Inner({ width, height, series, seriesRight = [], leftDomain, rightDomain, data, domain, hoverT, onHover, onZoom, gaps, gapThreshold, nights = [], refLines = [], compareData, compareLabel, money }: InnerProps) {
   const { t } = useTranslation();
   const { resolved } = useTheme();
   const c = CHART_TOKENS[resolved];
@@ -124,17 +125,18 @@ function Inner({ width, height, series, seriesRight = [], leftDomain, data, doma
   const leftRefs = useMemo(() => refLines.filter((r) => (r.axis ?? "left") === "left"), [refLines]);
   const rightRefs = useMemo(() => refLines.filter((r) => r.axis === "right"), [refLines]);
 
-  const yScale = useMemo(() => {
-    if (leftDomain) {
-      // Tiny overshoot so a line pinned at the domain edge (SOC 100%) stays visible.
-      const pad = (leftDomain[1] - leftDomain[0]) * 0.02;
-      return scaleLinear({ domain: [leftDomain[0] - pad, leftDomain[1] + pad], range: [ih, 0] });
-    }
-    return autoScale(series, leftRefs);
-  }, [leftDomain, ih, autoScale, series, leftRefs]);
+  // Tiny overshoot so a line pinned at the domain edge (SOC 100%) stays visible.
+  const fixedScale = useCallback((d: [number, number]) => {
+    const pad = (d[1] - d[0]) * 0.02;
+    return scaleLinear({ domain: [d[0] - pad, d[1] + pad], range: [ih, 0] });
+  }, [ih]);
+  const yScale = useMemo(
+    () => (leftDomain ? fixedScale(leftDomain) : autoScale(series, leftRefs)),
+    [leftDomain, fixedScale, autoScale, series, leftRefs]
+  );
   const yScaleRight = useMemo(
-    () => (hasRight ? autoScale(seriesRight, rightRefs) : null),
-    [hasRight, autoScale, seriesRight, rightRefs]
+    () => (!hasRight ? null : rightDomain ? fixedScale(rightDomain) : autoScale(seriesRight, rightRefs)),
+    [hasRight, rightDomain, fixedScale, autoScale, seriesRight, rightRefs]
   );
   const scaleFor = (key: string) =>
     yScaleRight && seriesRight.some((s) => s.key === key) ? yScaleRight : yScale;

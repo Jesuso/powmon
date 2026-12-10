@@ -121,14 +121,20 @@
     "mains_to_battery_v": "→ Battery",
     "float_v": "Float",
     "boost_v": "Absorption",
-    "equalize_v": "Equalize"
+    "equalize_v": "Equalize",
+    "battery_recharge_v": "Recharge",
+    "overdischarge_v": "Over-discharge",
+    "discharge_limit_v": "Cut-off"
   },
   "chartTip": {
     "battery_to_mains_v": "Below {{v}} V the inverter stops draining the battery and switches the output to grid bypass.",
     "mains_to_battery_v": "Above {{v}} V the output switches from grid bypass back to the battery (inverter).",
     "float_v": "Float stage: once the battery is full, the charger holds it at {{v}} V.",
     "boost_v": "Absorption stage: after the bulk charge, the charger holds the battery at {{v}} V (max {{boostMins}} min), then drops to float.",
-    "equalize_v": "Equalization: every {{eqDays}} days the charger raises the battery to {{v}} V for {{eqMins}} min to balance the cells — voltage climbs even though the load hasn't changed."
+    "equalize_v": "Equalization: every {{eqDays}} days the charger raises the battery to {{v}} V for {{eqMins}} min to balance the cells — voltage climbs even though the load hasn't changed.",
+    "battery_recharge_v": "After a full charge the charger rests; once the battery falls below {{v}} V it starts charging again.",
+    "overdischarge_v": "Below {{v}} V for longer than the over-discharge delay, the inverter turns its output off.",
+    "discharge_limit_v": "Below {{v}} V the inverter turns its output off immediately."
   },
   "band": {
     "title": "Mode / charge timeline",

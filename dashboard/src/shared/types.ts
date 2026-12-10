@@ -59,14 +59,15 @@ export interface ChartPanel {
   series: string[]; // field keys (left axis)
   seriesRight?: string[]; // field keys on a second, right-hand axis
   unitRight?: string;
-  leftDomain?: [number, number]; // fixed left-axis domain (e.g. SOC 0–100%)
+  leftDomain?: [number, number]; // fixed left-axis domain
+  rightDomain?: [number, number]; // fixed right-axis domain (e.g. SOC 0–100%)
   advanced?: boolean; // hidden unless "Advanced" is toggled (debug-grade panels)
 }
 
 export const CHART_PANELS: ChartPanel[] = [
   { id: "power", unit: "W", series: ["pv_total_power", "load_power", "battery_power"] },
   { id: "energy", unit: "kWh", series: ["today_pv_kwh", "today_grid_kwh", "today_load_kwh"] },
-  { id: "battery", unit: "%", series: ["battery_soc"], unitRight: "V", seriesRight: ["battery_voltage"], leftDomain: [0, 100] },
+  { id: "battery", unit: "V", series: ["battery_voltage"], unitRight: "%", seriesRight: ["battery_soc"], rightDomain: [0, 100] },
   { id: "ac", unit: "V", series: ["grid_voltage", "output_voltage"], advanced: true },
   { id: "load", unit: "W / VA", series: ["load_power", "load_apparent"], advanced: true },
   { id: "temps", unit: "°C", series: ["temp_dcdc", "temp_dcac", "temp_transformer", "temp_ambient"] },
